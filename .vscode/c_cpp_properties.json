@@ -1,0 +1,12 @@
+{
+  "configurations": [
+    {
+      "name": "Win32 (MSVC)",
+      "compilerPath": "C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe",
+      "cStandard": "c11",
+      "intelliSenseMode": "windows-msvc-x64",
+      "windowsSdkVersion": "10.0.26100.0"
+    }
+  ],
+  "version": 4
+}

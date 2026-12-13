@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CLR(1) LALR(1) presentation</title>
+<meta name="claude:search" content="A slide-show website presenting a CLR(1) and LALR(1) parser generator, with morph-style animated transitions between slides. Type a grammar and input string and every slide updates live: closure of I0, the GOTO state diagram, ACTION/GOTO tables, merging of same-core states, and an animated shift/reduce parse with the stack. Works like a PowerPoint deck with arrow-key navigation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d17,#e6eaff);--mute:light-dark(#4a5170,#9aa3c7);
+--pale:light-dark(#eef2ff,#141b38);--line:light-dark(#cdd5f5,#2a3462);--cob:light-dark(#1240e0,#6d89ff);
+--acc:light-dark(#e2560a,#ff8a3d);--accp:light-dark(#fff0e5,#3d2010);--bad:light-dark(#cf1f3a,#ff5c74);--badp:light-dark(#ffe0e5,#4a1420);
+--back:light-dark(#dfe3ee,#05070e);
+--g0:light-dark(#ffd9c2,#5a2e12);--g1:light-dark(#cfe0ff,#1d3470);--g2:light-dark(#ffd3e4,#5c1d38);
+--g3:light-dark(#d9f0c8,#28451a);--g4:light-dark(#fff0b3,#4f4310);--g5:light-dark(#e3d6ff,#3a2770)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--back);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.05}
+code,.mono,textarea,pre,table{font-family:"JetBrains Mono",Consolas,monospace}
+#vp{position:fixed;inset:0 0 56px 0;overflow:hidden}
+#stage{width:1280px;height:720px;background:var(--bg);position:absolute;left:50%;top:50%;overflow:hidden;transform-origin:center;box-shadow:0 10px 40px rgba(0,0,0,.18)}
+.slide{position:absolute;inset:0;padding:40px 60px 30px;display:flex;flex-direction:column;gap:18px}
+.ttl{font-size:40px;font-weight:600;view-transition-name:ttl;width:max-content;max-width:100%}
+.kick{font:600 15px Inter,sans-serif;color:var(--cob);view-transition-name:kick;width:max-content}
+.body{flex:1;display:flex;gap:28px;min-height:0}
+.col{display:flex;flex-direction:column;gap:14px;min-height:0}
+.card{background:var(--pale);border-radius:10px;padding:16px 18px}
+.card h3{font-size:19px;margin-bottom:8px}
+.big{font:700 56px/1 "Space Grotesk",sans-serif}
+.mute{color:var(--mute)}
+.acc{color:var(--acc)}
+.bad{color:var(--bad)}
+.cob{color:var(--cob)}
+.it{font-family:"JetBrains Mono",Consolas,monospace;font-size:17px;line-height:1.9}
+.it span{display:inline-block;margin-right:12px;white-space:nowrap}
+.k{font-weight:600;color:var(--cob)}
+.new{background:var(--accp);outline:2px solid var(--acc);border-radius:5px;padding:0 4px;animation:pop .5s}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes rise{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+.rise{animation:rise .5s both}
+/* title slide */
+.cover{background:var(--cob);color:#fff}
+.cover .ttl{font-size:64px;max-width:900px;width:auto}
+.cover .kick{color:#cfd9ff}
+.cover input{background:transparent;border:0;border-bottom:1.5px solid rgba(255,255,255,.45);color:#fff;font:600 19px Inter,sans-serif;padding:6px 2px;width:100%}
+.cover input::placeholder{color:rgba(255,255,255,.6)}
+.cover input:focus{outline:none;border-color:#fff}
+/* graph */
+.graph{position:relative;background:var(--pale);border-radius:10px;flex:none}
+.graph svg{position:absolute;inset:0}
+.node{position:absolute;display:grid;place-items:center;border-radius:8px;background:var(--bg);border:1.5px solid var(--line);font:600 15px "JetBrains Mono",Consolas,monospace}
+.node.hot{border:3px solid var(--acc);background:var(--accp)}
+.node.from{border:2px dashed var(--acc)}
+/* tables */
+table{border-collapse:collapse;font-size:17px}
+th,td{border:1px solid var(--line);padding:5px 12px;text-align:center;white-space:nowrap}
+th{background:var(--pale)}
+td.st{font-weight:600;color:var(--cob);background:var(--pale)}
+td.r{color:var(--mute)}td.a{color:var(--cob);font-weight:600}
+td.cf{background:var(--badp);color:var(--bad);font-weight:600}
+td.hl{outline:3px solid var(--acc);outline-offset:-3px;background:var(--accp)}
+tr.newr td{background:var(--accp);animation:rise .45s both}
+tr.mrg td.st{background:var(--g0)}
+.compact table{font-size:12px;line-height:1.25}.compact th,.compact td{padding:1px 7px}
+.tw{view-transition-name:tbl;width:max-content;max-width:100%;overflow:auto;align-self:flex-start}
+/* merge cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:10px;align-content:start}
+.sc{position:relative;background:var(--bg);border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font:12px/1.55 "JetBrains Mono",Consolas,monospace;max-height:118px;overflow:hidden}
+.cards.roomy{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}.cards.roomy .sc{font-size:15px;max-height:170px;padding:12px 14px}.cards.roomy .sc b{font-size:19px}
+.sc b{display:block;font-size:16px;color:var(--cob)}
+.sc .tag{position:absolute;top:8px;right:9px;font:600 13px Inter,sans-serif;color:var(--ink)}
+.ghost{position:absolute;inset:0;opacity:0;pointer-events:none;border-radius:9px}
+/* parse */
+.tape,.stack{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:52px}
+.tape span,.stack span{position:relative;padding:9px 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);font:600 19px "JetBrains Mono",Consolas,monospace}
+.tape span:first-child{border-color:var(--acc);background:var(--accp)}
+.stack .stn{background:var(--cob);color:#fff;border-color:var(--cob)}
+.stack .stn:last-child{outline:3px solid var(--acc);outline-offset:2px}
+.act{font:700 34px/1.1 "Space Grotesk",sans-serif}
+/* bars */
+.bar{height:64px;border-radius:8px;display:flex;align-items:center;padding:0 18px;color:#fff;font:700 28px "Space Grotesk",sans-serif}
+/* code */
+pre{margin:0;font-size:15.5px;line-height:1.5;background:var(--pale);border-radius:10px;padding:14px 16px;overflow:hidden}
+pre .c{color:var(--mute)}pre .h{background:var(--accp);display:inline-block;width:100%}
+/* code panel */
+.code{background:var(--pale);border-radius:10px;padding:8px 0;font:11px/1.36 "JetBrains Mono",Consolas,monospace;white-space:pre-wrap;overflow:hidden}
+.cl{padding:0 10px 0 44px;text-indent:-44px}.cl span{display:inline-block;width:34px;text-align:right;margin-right:10px;color:var(--mute)}
+.cl.on{background:var(--accp);box-shadow:inset 3px 0 var(--acc);font-weight:600}.cl.dim{opacity:.35;text-decoration:line-through}
+/* live */
+#ed{display:flex;flex-direction:column;gap:8px}
+#ed label{font-weight:600;font-size:14px}
+#ed textarea,#ed input{width:100%;font-size:17px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:10px}
+#ed textarea{min-height:170px;resize:vertical;line-height:1.5}
+#ed textarea:focus,#ed input:focus{outline:3px solid var(--acc);outline-offset:1px}
+.pre{display:flex;flex-wrap:wrap;gap:6px}
+.pre button{min-height:34px;font-size:13px;padding:0 10px}
+#err{color:var(--bad);font-weight:600;min-height:1.4em;font-size:14px}
+.live{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-content:start}
+.live .card{padding:12px 14px}
+.live .num{font:700 40px/1 "Space Grotesk",sans-serif;animation:pop .35s}
+.chip{display:inline-block;padding:3px 10px;border-radius:20px;font:600 13px Inter,sans-serif;background:var(--bg)}
+.mini{font-size:12.5px}.mini th,.mini td{padding:2px 6px}
+/* chrome */
+#bar{position:fixed;left:0;right:0;bottom:0;height:56px;background:var(--bg);border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px}
+#prog{position:absolute;left:0;top:-3px;height:3px;background:var(--acc);transition:width .4s}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1.5px solid var(--cob);background:var(--bg);color:var(--cob);cursor:pointer}
+button.main{background:var(--cob);color:#fff}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+button:disabled{opacity:.4}
+#cnt{font:600 14px Inter,sans-serif;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#drawer{position:fixed;top:0;right:0;bottom:56px;width:min(420px,100%);background:var(--bg);border-left:1px solid var(--line);padding:18px;transform:translateX(105%);transition:transform .3s;overflow:auto;z-index:5;box-shadow:-10px 0 30px rgba(0,0,0,.12)}
+#drawer.open{transform:none}
+::view-transition{pointer-events:none}
+::view-transition-group(*){animation-duration:.6s;animation-timing-function:cubic-bezier(.3,.8,.25,1)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.35s}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+@media(max-width:700px){#bar .opt{display:none}}
+</style>
+</head>
+<body>
+<div id="vp"><div id="stage"></div></div>
+
+<aside id="drawer" aria-label="Input editor">
+  <div class="row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h3>Live input</h3><button type="button" id="dClose">Close</button></div>
+  <div id="dSlot">
+    <div id="ed">
+      <label for="g">Grammar (one production per line)</label>
+      <textarea id="g" spellcheck="false"></textarea>
+      <label for="w">Input string</label>
+      <input id="w" spellcheck="false" autocomplete="off">
+      <div id="err" role="alert"></div>
+      <div class="pre" id="presets"></div>
+      <div class="mute" style="font-size:13px">Left side = non-terminal (capitals too) · | for alternatives (or a new line starting with |) · # or eps = empty · arrows -&gt; =&gt; ::= → · spaces optional (S-&gt;CC) · $ is added automatically. Every slide updates while you type.</div>
+    </div>
+  </div>
+</aside>
+
+<div id="bar">
+  <div id="prog"></div>
+  <button type="button" id="bPrev" aria-label="Previous">◀</button>
+  <button type="button" id="bNext" class="main" aria-label="Next">Next ▶</button>
+  <span id="cnt"></span>
+  <span style="flex:1"></span>
+  <button type="button" id="bAll" class="opt" title="Show all animation steps of this slide">Show all steps</button>
+  <button type="button" id="bEdit">Edit input</button>
+  <button type="button" id="bFull" class="opt">Full screen</button>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const MAXSTEPS=1000;                        /* same step limit as clr_lalr.c */
+const EPSW=['#','eps','epsilon','\u03b5','\u03bb'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PRESETS=[
+ ['Lab demo','S -> C C\nC -> c C | d','c d d'],
+ ['Expressions','E -> E + T | T\nT -> T * F | F\nF -> ( E ) | id','id + id * id'],
+ ['CLR not LALR','S -> a A d | b B d | a B e | b A e\nA -> c\nB -> c','a c d'],
+ ['Ambiguous','E -> E + E | E * E | id','id + id * id'],
+ ['With # (epsilon)','S -> A a | b\nA -> b A | #','b b a'],
+ ['No spaces','E->TE\'\nE\'->+TE\'|#\nT->FT\'\nT\'->*FT\'|#\nF->(E)|id','id+id*id'],
+ ['L = R','S -> L = R | R\nL -> * R | id\nR -> L','id = * id']
+];
+
+/* ================= engine: same steps as clr_lalr.c ================= */
+function analyze(src){
+  const KEYW=['id','num','if','then','else','while','do','for','int','float','char','true','false','print','return','begin','end','digit','letter'];
+  const raw=src.split(/\r?\n/).filter(l=>l.trim());
+  if(!raw.length) throw Error('The grammar is empty.');
+  const rules=[],lhsNames=[];
+  raw.forEach((line,i)=>{                                   /* pass 1: left sides */
+    const t=line.trim();
+    if(t[0]==='|'){if(!rules.length)throw Error('The first line cannot start with |.');rules.push({l:rules[rules.length-1].l,r:t.slice(1)});return}
+    let at=-1,len=0;for(const a of ['->','\u2192','=>','::=']){const p=t.indexOf(a);if(p>=0&&(at<0||p<at)){at=p;len=a.length}}
+    const name=at<0?'':t.slice(0,at).trim();
+    if(at<0||!name||/\s/.test(name)) throw Error(`Line ${i+1}: write it like A -> x y | z`);
+    rules.push({l:name,r:t.slice(at+len)});if(!lhsNames.includes(name))lhsNames.push(name);
+  });
+  const sym=[],idx=new Map();
+  const add=n=>{if(idx.has(n))return idx.get(n);idx.set(n,sym.length);sym.push({n,t:!(/^[A-Z]/.test(n)||lhsNames.includes(n))});return sym.length-1};
+  const known=[...lhsNames,...KEYW,...EPSW];
+  const symLen=s=>{let b=0;for(const w of known)if(w.length>b&&s.startsWith(w))b=w.length;const m=/^[A-Z]'*/.exec(s);if(m&&m[0].length>b)b=m[0].length;return b||(s.codePointAt(0)>0xffff?2:1)};
+  let epsName='eps';
+  const addTok=(rhs,tok,many)=>{                            /* split tokens written without spaces */
+    if(EPSW.includes(tok)){if(epsName==='eps')epsName=tok;return}
+    if(symLen(tok)===tok.length||(many&&(/^[a-z0-9_]+$/.test(tok)||!/[A-Za-z]/.test(tok)))){if(tok==='$')throw Error('Do not write $, it is added automatically.');rhs.push(add(tok));return}
+    for(let i=0;i<tok.length;){const n=symLen(tok.slice(i));addTok(rhs,tok.slice(i,i+n),false);i+=n}
+  };
+  const prods=[null];let start=-1;
+  for(const ru of rules){                                   /* pass 2: right sides */
+    const L=add(ru.l);if(start<0)start=L;
+    for(const alt of ru.r.split('|')){const tk=alt.trim().split(/\s+/).filter(Boolean),rhs=[];for(const x of tk)addTok(rhs,x,tk.length>1);if(!prods.some((q,k)=>k>0&&q.l===L&&q.r.join()===rhs.join()))prods.push({l:L,r:rhs})}
+  }
+  let an=sym[start].n;do an+="'";while(idx.has(an));
+  const S2=add(an);sym[S2].t=false;prods[0]={l:S2,r:[start]};
+  const END=add('$');
+  const terms=[],nts=[],tIdx=sym.map(()=>-1);
+  sym.forEach((s,i)=>{if(s.t){if(i!==END){tIdx[i]=terms.length;terms.push(i)}}else if(i!==S2)nts.push(i)});
+  tIdx[END]=terms.length;terms.push(END);
+  for(const A of nts) if(!prods.some((p,k)=>k>0&&p.l===A)) throw Error(`${sym[A].n} has no production.`);
+  const first=sym.map((s,i)=>new Set(s.t?[tIdx[i]]:[])),nul=sym.map(()=>false);
+  for(let ch=true;ch;){ch=false;
+    for(const p of prods){let all=true;
+      for(const X of p.r){for(const t of first[X])if(!first[p.l].has(t)){first[p.l].add(t);ch=true}if(!nul[X]){all=false;break}}
+      if(all&&!nul[p.l]){nul[p.l]=true;ch=true}}}
+  const firstSeq=(seq,la)=>{const o=new Set();for(const X of seq){for(const t of first[X])o.add(t);if(!nul[X])return o}o.add(la);return o};
+  const K=(p,d,la)=>p+','+d+','+la;
+  const closure=items=>{
+    const seen=new Set(items.map(x=>K(x.p,x.d,x.la)));
+    for(let i=0;i<items.length;i++){
+      const x=items[i],r=prods[x.p].r;
+      if(x.d>=r.length||sym[r[x.d]].t)continue;
+      const B=r[x.d],f=[...firstSeq(r.slice(x.d+1),x.la)].sort((a,b)=>a-b);
+      prods.forEach((q,qi)=>{if(q.l!==B)return;
+        for(const t of f){const k=K(qi,0,t);if(!seen.has(k)){seen.add(k);items.push({p:qi,d:0,la:t,f:i})}}});
+    }
+    return items};
+  const setKey=it=>it.map(x=>K(x.p,x.d,x.la)).sort().join('|');
+  const coreKey=it=>[...new Set(it.map(x=>x.p+','+x.d))].sort().join('|');
+  const states=[],keys=new Map(),trans=[],gt=[];
+  const push=(items,nk)=>{states.push({items,nk});keys.set(setKey(items),states.length-1);gt.push({});return states.length-1};
+  push(closure([{p:0,d:0,la:tIdx[END],f:-1}]),1);
+  for(let s=0;s<states.length;s++){
+    if(states.length>200) throw Error('More than 200 states: grammar too large to show.');
+    const order=[];
+    for(const x of states[s].items){const r=prods[x.p].r;if(x.d<r.length&&!order.includes(r[x.d]))order.push(r[x.d])}
+    for(const X of order){
+      const k=[];
+      for(const x of states[s].items){const r=prods[x.p].r;if(x.d<r.length&&r[x.d]===X)k.push({p:x.p,d:x.d+1,la:x.la,f:-1})}
+      const nk=k.length,items=closure(k);
+      let to=keys.get(setKey(items)),isNew=false;
+      if(to===undefined){to=push(items,nk);isNew=true}
+      gt[s][X]=to;trans.push({from:s,sym:X,to,isNew});
+    }
+  }
+  const depth=[0];for(const t of trans)if(t.isNew)depth[t.to]=depth[t.from]+1;
+  const groups=[],gOf=[],ck=new Map();
+  states.forEach((st,s)=>{const k=coreKey(st.items);if(!ck.has(k)){ck.set(k,groups.length);groups.push([])}gOf[s]=ck.get(k);groups[gOf[s]].push(s)});
+  const clrNames=states.map((_,i)=>String(i));
+  const lalrNames=groups.map(g=>g.join(states.length>10?'_':''));
+  const table=(rows,map,names)=>{
+    const act=Array.from({length:rows},()=>Array(terms.length).fill(null)),go=Array.from({length:rows},()=>({})),conf=[],cf=new Map();
+    const set=(r,t,a)=>{const c=act[r][t];if(!c){act[r][t]=a;return}
+      if(c.type===a.type&&c.val===a.val)return;
+      const kind=(c.type==='s'||a.type==='s')?'shift/reduce':(c.type==='r'&&a.type==='r')?'reduce/reduce':'accept/reduce';
+      const k=r+','+t,others=cf.get(k)||[];
+      if(others.some(o=>o.type===a.type&&o.val===a.val))return;       /* this conflict is already counted */
+      conf.push({r,t,kind,a:c,b:a});                  /* keep shift or the smaller rule, list the others */
+      const other=(a.type==='s'||(c.type==='r'&&a.type==='r'&&a.val<c.val))?(act[r][t]=a,c):a;
+      if(others.length<4)others.push(other);                         /* up to 4 others, like the C program */
+      cf.set(k,others)};
+    states.forEach((st,s)=>{const r=map[s];
+      for(const x of st.items){const pr=prods[x.p];
+        if(x.d<pr.r.length){const X=pr.r[x.d];if(sym[X].t)set(r,tIdx[X],{type:'s',val:map[gt[s][X]]})}
+        else if(x.p===0)set(r,x.la,{type:'a',val:0});
+        else set(r,x.la,{type:'r',val:x.p})}
+      for(const A of nts)if(gt[s][A]!==undefined)go[r][A]=map[gt[s][A]]});
+    return{rows,names,act,go,conf,cf}};
+  const clr=table(states.length,states.map((_,i)=>i),clrNames);
+  const lalr=table(groups.length,gOf,lalrNames);
+  return{epsName,sym,idx,prods,terms,nts,tIdx,END,first,nul,states,trans,gt,depth,groups,gOf,clr,lalr,firstSeq};
+}
+
+function parse(R,T,words){
+  const inp=[];
+  const TT=R.terms.filter(t=>t!==R.END);
+  for(const w of words){if(EPSW.includes(w))continue;            /* "cdd" is read as c d d */
+    for(let i=0;i<w.length;){let best=-1,bl=0;for(const t of TT){const n=R.sym[t].n;if(n.length>bl&&w.startsWith(n,i)){best=t;bl=n.length}}
+      if(best<0)return{error:`"${w.slice(i)}" is not a terminal of this grammar.`,steps:[],inp:[]};inp.push(best);i+=bl}}
+  inp.push(R.END);
+  const st=[{s:0,x:-1,id:'b'}],steps=[];let ip=0;
+  for(let n=0;n<MAXSTEPS;n++){
+    const s=st[st.length-1].s,a=inp[ip],act=T.act[s][R.tIdx[a]];
+    const step={stack:st.map(o=>({...o})),ip,cell:[s,R.tIdx[a]]};
+    const at=`ACTION[${T.names[s]}, ${R.sym[a].n}]`;
+    if(!act){step.text='ERROR';step.kind='err';step.note=`${at} is empty, so the string is rejected.`;steps.push(step);break}
+    if(act.type==='s'){step.text='s'+T.names[act.val];step.kind='s';step.note=`${at} = s${T.names[act.val]}: shift '${R.sym[a].n}', push state ${T.names[act.val]}.`;st.push({s:act.val,x:a,id:'tk'+ip,born:n});ip++}
+    else if(act.type==='r'){
+      const p=R.prods[act.val];step.text=`r${act.val}: ${prodStr(R,act.val)}`;step.kind='r';
+      const popped=st.splice(st.length-p.r.length,p.r.length);
+      const below=st[st.length-1].s,g=T.go[below][p.l];
+      if(g===undefined){step.text+=' (no GOTO)';step.kind='err';steps.push(step);break}
+      step.note=`${at} = r${act.val}: pop ${p.r.length} symbol(s) and states, GOTO[${T.names[below]}, ${R.sym[p.l].n}] = ${T.names[g]}.`;
+      step.go=[below,p.l];
+      st.push({s:g,x:p.l,id:'nt'+n,born:n,kids:popped.map(o=>o.id)})}
+    else{step.text='ACCEPTED';step.kind='acc';step.note=`${at} = acc: the input is reduced to the start symbol.`;steps.push(step);break}
+    steps.push(step);
+  }
+  if(steps.length&&!['acc','err'].includes(steps[steps.length-1].kind)){   /* step limit reached */
+    const s=st[st.length-1].s;
+    steps.push({stack:st.map(o=>({...o})),ip,cell:[s,R.tIdx[inp[ip]]],text:`ERROR: step limit (${MAXSTEPS}) reached`,kind:'err',limit:true,note:'Parsing stopped: too many steps.'});
+  }
+  return{steps,inp};
+}
+
+const prodStr=(R,p)=>{const P=R.prods[p];return `${R.sym[P.l].n} -> ${P.r.length?P.r.map(x=>R.sym[x].n).join(' '):R.epsName}`};
+const actStr=(T,a)=>!a?'':a.type==='s'?'s'+T.names[a.val]:a.type==='r'?'r'+a.val:'acc';
+const coreTxt=(R,p,d,las)=>{const P=R.prods[p],r=P.r.map(x=>R.sym[x].n);r.splice(d,0,'.');return `[${R.sym[P.l].n}->${r.join('')},${[...las].sort((a,b)=>a-b).map(t=>R.sym[R.terms[t]].n).join('/')}]`};
+/* cores of a state, lookaheads joined over 'from' states */
+function cores(R,base,from){
+  const list=[],map=new Map();
+  base.items.forEach((x,i)=>{const k=x.p+','+x.d;if(!map.has(k)){map.set(k,{p:x.p,d:x.d,kern:i<base.nk,la:new Set(),f:x.f});list.push(map.get(k))}});
+  for(const s of from)for(const x of R.states[s].items){const c=map.get(x.p+','+x.d);if(c)c.la.add(x.la)}
+  return list;
+}
+const itemsHtml=(R,base,from,lim)=>cores(R,base,from).slice(0,lim).map(c=>`<span class="${c.kern?'k':''}">${esc(coreTxt(R,c.p,c.d,c.la))}</span>`).join('');
+
+function tableHtml(R,T,o={}){
+  const n=o.rows===undefined?T.rows:o.rows;
+  let h=`<table><thead><tr><th rowspan="2">State</th><th colspan="${R.terms.length}">ACTION</th><th colspan="${R.nts.length}">GOTO</th></tr><tr>${R.terms.map(x=>`<th>${esc(R.sym[x].n)}</th>`).join('')}${R.nts.map(x=>`<th>${esc(R.sym[x].n)}</th>`).join('')}</tr></thead><tbody>`;
+  for(let r=0;r<T.rows;r++){
+    const hide=r>=n;
+    const cls=[r===o.newRow?'newr':'',T===R.lalr&&R.groups[r].length>1?'mrg':''].join(' ');
+    h+=`<tr class="${cls}" style="${hide?'visibility:hidden':''}"><td class="st">${esc(T.names[r])}</td>`+T.act[r].map((a,j)=>{
+      const c=[T.cf.has(r+','+j)?'cf':a?a.type:'',o.hl&&o.hl[0]===r&&o.hl[1]===j?'hl':''].join(' ');
+      return `<td class="${c}">${esc(actStr(T,a))}${T.cf.has(r+','+j)?'/'+T.cf.get(r+','+j).map(o=>esc(actStr(T,o))).join('/'):''}</td>`}).join('')
+      +R.nts.map(A=>{const g=T.go[r][A];return `<td class="${o.hg&&o.hg[0]===r&&o.hg[1]===A?'hl':''}">${g===undefined?'':esc(T.names[g])}</td>`}).join('')+'</tr>';
+  }
+  return h+'</tbody></table>';
+}
+
+/* graph layout in a W x H box, columns = BFS depth */
+function layout(R,W,H){
+  const cols=[];R.states.forEach((_,i)=>{(cols[R.depth[i]]=cols[R.depth[i]]||[]).push(i)});
+  const maxD=cols.length-1,maxR=Math.max(...cols.map(c=>c.length));
+  const rowH=Math.min(86,(H-30)/maxR),pos=[];
+  cols.forEach((c,d)=>c.forEach((i,r)=>{pos[i]={x:maxD?50+d*(W-100)/maxD:W/2,y:15+rowH/2+r*rowH+(maxR-c.length)*rowH/2,w:Math.max(46,String(i).length*10+34),h:Math.min(34,rowH-14)}}));
+  return pos;
+}
+function edgesSvg(R,pos,list,W,H){
+  const em=new Map();
+  for(const e of list){const k=e.a+'>'+e.b;if(!em.has(k))em.set(k,{a:e.a,b:e.b,s:[],hot:false});const x=em.get(k);x.s.push(R.sym[e.s].n);if(e.hot)x.hot=true}
+  let out='',lab='';
+  for(const e of em.values()){
+    const A=pos[e.a],B=pos[e.b];let d,lx,ly;
+    if(e.a===e.b){const x=A.x,y=A.y-A.h/2;d=`M${x-9} ${y}C${x-30} ${y-38} ${x+30} ${y-38} ${x+9} ${y}`;lx=x;ly=y-32}
+    else if(R.depth[e.b]>R.depth[e.a]){const x1=A.x+A.w/2,x2=B.x-B.w/2,dx=(x2-x1)/2;d=`M${x1} ${A.y}C${x1+dx} ${A.y} ${x2-dx} ${B.y} ${x2} ${B.y}`;lx=(x1+x2)/2;ly=(A.y+B.y)/2-6}
+    else if(R.depth[e.b]===R.depth[e.a]){const x=A.x+A.w/2,qx=x+40+Math.abs(B.y-A.y)*.25,qy=(A.y+B.y)/2;d=`M${x} ${A.y}Q${qx} ${qy} ${B.x+B.w/2} ${B.y}`;lx=(x+2*qx+B.x+B.w/2)/4;ly=qy}
+    else{const y1=A.y+A.h/2,y2=B.y+B.h/2,qx=(A.x+B.x)/2,qy=Math.min(H-6,Math.max(y1,y2)+46);d=`M${A.x} ${y1}Q${qx} ${qy} ${B.x} ${y2}`;lx=qx;ly=(y1+2*qy+y2)/4+4}
+    out+=`<path d="${d}" fill="none" stroke="${e.hot?'var(--acc)':'var(--mute)'}" stroke-width="${e.hot?3:1.5}" marker-end="url(#${e.hot?'ah':'an'})"/>`;
+    lab+=`<text x="${lx}" y="${ly}" text-anchor="middle" font-family="JetBrains Mono,Consolas,monospace" font-size="14" font-weight="600" fill="${e.hot?'var(--acc)':'var(--ink)'}" stroke="var(--pale)" stroke-width="4" paint-order="stroke">${esc(e.s.join(', '))}</text>`;
+  }
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--acc)"/></marker></defs>${out}${lab}</svg>`;
+}
+
+/* ================= state ================= */
+const BS_FIRST=285,BS_CODE=["void buildStates(void) {", "    addItem(&I[0], 0, 0, dollar);                /* I0 = closure([S' -> .S, $]) */", "    closure(&I[0]);", "    nI = 1;", "    for (int i = 0; i < nI; i++) {", "        for (int x = 0; x < nsym; x++) go[i][x] = -1;", "        for (int k = 0; k < I[i].n; k++) {       /* every symbol X after a dot */", "            Item a = I[i].it[k];", "            if (a.dot == len[a.p]) continue;", "            int X = right[a.p][a.dot];", "            if (go[i][X] != -1) continue;", "", "            State s;                             /* s = GOTO(Ii, X): move the dot over X */", "            s.n = 0;", "            for (int m = 0; m < I[i].n; m++) {", "                Item b = I[i].it[m];", "                if (b.dot < len[b.p] && right[b.p][b.dot] == X) addItem(&s, b.p, b.dot + 1, b.la);", "            }", "            closure(&s);", "", "            int j = 0;                           /* old state or new state? */", "            while (j < nI && !same(&I[j], &s, 0)) j++;", "            if (j == nI) {", "                if (nI == MAXS) error(\"too many states (max 150)\");", "                I[nI++] = s;", "            }", "            go[i][X] = j;", "            edgeFrom[nedge] = i; edgeSym[nedge] = X; edgeTo[nedge] = j; nedge++;", "        }", "    }", "}"];   /* buildStates() copied from clr_lalr.c */
+let R=null,P=null,PT=null,cur=0,sub=0,names=['','','',''];
+const frame=(kick,title,body,cls='')=>`<section class="slide ${cls}"><div class="kick">${kick}</div><h2 class="ttl">${title}</h2>${body}</section>`;
+const decClr=()=>R.clr.conf.length?`<span class="bad">Not CLR(1): ${R.clr.conf.length} conflict(s), the grammar is not LR(1)</span>`:'CLR(1) (no conflict)';
+const decLalr=()=>!R.lalr.conf.length?'LALR(1) (no conflict after merging)':R.clr.conf.length?`<span class="bad">Not LALR(1): ${R.lalr.conf.length} conflict(s)</span>`:`<span class="bad">Not LALR(1): merging made ${R.lalr.conf.length} reduce/reduce conflict(s)</span>`;
+const confList=T=>T.conf.map(x=>`<div class="bad mono" style="font-size:14px">${x.kind} conflict in state ${esc(T.names[x.r])} on '${esc(R.sym[R.terms[x.t]].n)}': ${esc(actStr(T,x.a))} vs ${esc(actStr(T,x.b))}</div>`).join('');
+
+/* ================= slides ================= */
+const SLIDES=[
+{ /* 0 title */
+  steps:()=>1,
+  html:()=>`<section class="slide cover" style="justify-content:center;padding:70px 90px">
+    <div class="kick">Group 6 · Compiler Design Lab · Advanced Bottom-Up Parsing [CLO2]</div>
+    <h1 class="ttl">CLR(1) / LALR(1) Parser Generator</h1>
+    <p style="font-size:21px;max-width:760px;margin:6px 0 26px;color:#dfe6ff">Canonical LR(1) item sets, ACTION/GOTO tables, conflict detection, LALR(1) merging and a live shift/reduce parser.</p>
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;max-width:1000px">${names.map((n,i)=>`<input class="mem" data-i="${i}" value="${esc(n)}" placeholder="Member ${i+1} name" aria-label="Member ${i+1} name">`).join('')}</div>
+    <div style="margin-top:auto;font-size:15px;color:#cfd9ff">Press → or Space to start · E to edit the grammar live · F for full screen</div>
+  </section>`},
+{ /* 1 objectives */
+  steps:()=>4,
+  html:s=>frame('Our task','What the program does',`<div class="body" style="flex-direction:column;gap:14px">${[
+    ['Read and augment','Read a grammar, add S\' → S and build the canonical LR(1) item sets (closure + goto).'],
+    ['ACTION / GOTO table','Build the CLR(1) parsing table and report every shift/reduce or reduce/reduce conflict.'],
+    ['Parse with a stack','Parse an input string and print the stack trace step by step.'],
+    ['Merge into LALR(1)','Merge CLR(1) states with the same core, build the LALR(1) table and compare the number of states.']]
+    .map((t,i)=>i<=s?`<div class="card ${i===s?'rise':''}" style="display:flex;gap:22px;align-items:center;view-transition-name:obj${i}"><div class="big cob" style="width:60px">${i+1}</div><div><h3>${t[0]}</h3><div style="font-size:18px">${t[1]}</div></div></div>`:'').join('')}</div>`)},
+{ /* 2 theory */
+  steps:()=>1,
+  html:()=>frame('Theory','LR(1) items in one slide',`<div class="body" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+    <div class="card"><h3>LR(1) item</h3><div class="it">[A → α · β , <span class="acc">a</span>]</div><div>A production, a dot showing how much is seen, and a <b>lookahead</b> terminal a. Reduce A → α only if the next input is a.</div></div>
+    <div class="card"><h3>Closure</h3><div class="it">[A → α · B β , a] ⇒ add [B → · γ , b]</div><div>for every production B → γ and every b in <b>FIRST(β a)</b>.</div></div>
+    <div class="card"><h3>GOTO(I, X)</h3><div>Take the items of I with X after the dot, move the dot over X, then take the closure. New sets become new states.</div></div>
+    <div class="card"><h3>CLR(1) vs LALR(1)</h3><div><b>CLR(1)</b>: canonical collection, most powerful, many states.<br><b>LALR(1)</b>: merge states with the same core (items without lookahead). Fewer states; can add reduce/reduce conflicts, never shift/reduce.</div></div></div>`)},
+{ /* 3 live input */
+  steps:()=>1,
+  html:()=>frame('Input · live','Type a grammar and watch it build',`<div class="body"><div class="col" style="width:440px;flex:none"><div id="edSlot"></div></div><div class="live" id="live">${liveHtml()}</div></div>`)},
+{ /* 4 augmented + FIRST */
+  steps:()=>1,
+  html:()=>frame('Step 1','Augmented grammar and FIRST sets',`<div class="body">
+    <div class="card" style="flex:1;view-transition-name:gram"><h3>Productions (augmented)</h3><div class="it">${R.prods.map((_,i)=>`<div><b class="cob">${i})</b> ${esc(prodStr(R,i))}</div>`).join('')}</div>
+      <div class="mute" style="margin-top:10px">Production 0, ${esc(R.sym[R.prods[0].l].n)} → ${esc(R.sym[R.prods[0].r[0]].n)}, tells the parser when to accept. $ is the end marker.</div></div>
+    <div class="card" style="flex:1"><h3>FIRST sets</h3><div class="it">${R.nts.map(A=>`<div>FIRST(${esc(R.sym[A].n)}) = { ${esc([...R.first[A]].sort((a,b)=>a-b).map(t=>R.sym[R.terms[t]].n).concat(R.nul[A]?[R.epsName]:[]).join(', '))} }</div>`).join('')}</div>
+      <div class="mute" style="margin-top:10px">Used for lookaheads: closure adds [B → ·γ, b] for b in FIRST(β a).</div>
+      <h3 style="margin-top:16px">Symbols</h3><div class="it">Terminals: ${esc(R.terms.map(t=>R.sym[t].n).join(' '))}<br>Non-terminals: ${esc(R.nts.map(t=>R.sym[t].n).join(' '))}</div></div></div>`)},
+{ /* 5 closure of I0 */
+  steps:()=>cores(R,R.states[0],[0]).length,
+  html:s=>{
+    const cs=cores(R,R.states[0],[0]),c=cs[s];
+    let why;
+    if(s===0) why=`<div style="font-size:19px">Start with the kernel item <span class="mono k">${esc(coreTxt(R,c.p,c.d,c.la))}</span>.</div><div class="mute" style="margin-top:8px">The dot is before ${esc(R.sym[R.prods[0].r[0]].n)}, a non-terminal, so closure must add its productions.</div>`;
+    else{
+      const par=R.states[0].items[c.f],pr=R.prods[par.p],B=R.sym[pr.r[par.d]].n,beta=pr.r.slice(par.d+1).map(x=>R.sym[x].n);
+      why=`<div style="font-size:18px">From <span class="mono">${esc(coreTxt(R,par.p,par.d,[par.la]))}</span></div>
+      <div class="it" style="margin-top:8px">B = <b>${esc(B)}</b>, β = ${esc(beta.join(' ')||'eps')}, a = ${esc(R.sym[R.terms[par.la]].n)}</div>
+      <div class="it">FIRST(${esc((beta.join(' ')+' '+R.sym[R.terms[par.la]].n).trim())}) = { ${esc([...R.firstSeq(pr.r.slice(par.d+1),par.la)].sort((a,b)=>a-b).map(t=>R.sym[R.terms[t]].n).join(', '))} }</div>
+      <div style="font-size:18px;margin-top:8px">⇒ add <span class="mono acc">${esc(coreTxt(R,c.p,c.d,c.la))}</span></div>`}
+    return frame('Step 2 · closure',`Building I0 = closure([${esc(R.sym[R.prods[0].l].n)}→·${esc(R.sym[R.prods[0].r[0]].n)}, $])`,`<div class="body">
+      <div class="card" style="flex:1.1;align-self:flex-start;view-transition-name:st-0;background:var(--bg);border:2px solid var(--cob)"><h3 class="cob">I0</h3><div class="it" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px">${cs.slice(0,s+1).map((x,i)=>`<span class="${x.kern?'k':''} ${i===s?'new':''}">${esc(coreTxt(R,x.p,x.d,x.la))}</span>`).join('')}</div></div>
+      <div class="card" style="flex:1;align-self:flex-start"><h3>Why this item? (${s+1} of ${cs.length})</h3>${why}
+        <div class="mute" style="margin-top:18px">Rule: [A → α · B β , a] ⇒ add [B → · γ , b] for each b in FIRST(β a). Repeat until nothing new is added.</div></div></div>`)}},
+{ /* 6 goto graph + the C code that runs each step */
+  steps:()=>R.trans.length+1,
+  html:s=>{
+    const W=630,H=430,pos=layout(R,W,H),vis=new Set([0]);
+    for(let k=0;k<s;k++)vis.add(R.trans[k].to);
+    const cur=s>0?R.trans[s-1]:null;
+    const list=R.trans.slice(0,s).map((t,k)=>({a:t.from,b:t.to,s:t.sym,hot:k===s-1}));
+    const nodes=R.states.map((_,i)=>vis.has(i)?`<div class="node ${cur&&cur.to===i?'hot':cur&&cur.from===i?'from':''}" style="left:${pos[i].x-pos[i].w/2}px;top:${pos[i].y-pos[i].h/2}px;width:${pos[i].w}px;height:${pos[i].h}px;view-transition-name:st-${i}">I${i}</div>`:'').join('');
+    const cap=!cur?`<b>I0</b> is the start state. Each step computes one GOTO(I, X).`
+      :`GOTO(I${cur.from}, ${esc(R.sym[cur.sym].n)}) = <b class="acc">I${cur.to}</b> ${cur.isNew?'· new state':'· already exists'}<br><span class="it" style="font-size:13px">${itemsHtml(R,R.states[cur.to],[cur.to],4)}</span>`;
+    /* which lines of buildStates() run in this step (line numbers of clr_lalr.c) */
+    const L0=BS_FIRST, on=new Set(), dim=new Set();
+    if(!cur)[1,2,3].forEach(k=>on.add(L0+k));
+    else{[4,9,12,16,18,21,26,27].forEach(k=>on.add(L0+k));
+      if(cur.isNew)[22,24].forEach(k=>on.add(L0+k));else [22,23,24,25].forEach(k=>dim.add(L0+k));}
+    const kern=cur?cores(R,R.states[cur.to],[cur.to]).filter(c=>c.kern).map(c=>esc(coreTxt(R,c.p,c.d,c.la))).join(' '):'';
+    const nBefore=cur?Math.max(...[0,...R.trans.slice(0,s-1).map(t=>t.to)])+1:1;
+    const vals=!cur?`I0 = closure([${esc(R.sym[R.prods[0].l].n)}->.${esc(R.sym[R.prods[0].r[0]].n)},$]) &nbsp;·&nbsp; nI = 1`
+      :`i = ${cur.from} &nbsp;·&nbsp; X = ${esc(R.sym[cur.sym].n)} &nbsp;·&nbsp; moved dot: ${kern}<br>j = ${cur.to} ${cur.isNew?`= nI → new state, nI becomes ${nBefore+1}`:`→ same(I${cur.to}, s) is true, state reused`} &nbsp;·&nbsp; go[${cur.from}][${esc(R.sym[cur.sym].n)}] = ${cur.to}`;
+    const code=BS_CODE.map((t,k)=>{const n=L0+k,line=t.replace(/\s*\/\*.*\*\/\s*$/,'').replace(/^ +/,m=>' '.repeat(m.length/2));   /* no comments, half indent */
+      return line.trim()?`<div class="cl ${on.has(n)?'on':dim.has(n)?'dim':''}"><span>${n}</span>${esc(line)}</div>`:''}).join('');
+    return frame('Step 3 · goto',`Canonical LR(1) collection · ${vis.size} of ${R.states.length} states`,`<div class="body" style="gap:18px">
+      <div class="col" style="flex:none;width:${W}px"><div class="graph" style="width:${W}px;height:${H}px">${edgesSvg(R,pos,list,W,H)}${nodes}</div><div style="font-size:16px">${cap}</div></div>
+      <div class="col" style="flex:1;gap:8px"><div class="mute" style="font-weight:600;font-size:14px">clr_lalr.c · buildStates()</div>
+        <div class="code" style="view-transition-name:code">${code}</div>
+        <div class="card" style="padding:8px 12px;font:13px/1.5 'JetBrains Mono',Consolas,monospace">${vals}</div></div></div>`)}},
+{ /* 7 CLR states list */
+  steps:()=>1,
+  html:()=>{const n=R.states.length,sm=n>14;return frame('Step 3 · result',`CLR(1) states (${n})`,`<div class="body" style="flex-direction:column;gap:${sm?2:6}px;flex-wrap:wrap;align-content:flex-start">${R.states.map((st,i)=>`<div class="mono" style="font-size:${sm?12:16}px;width:max-content;max-width:${sm?'50%':'100%'};view-transition-name:st-${i}"><b class="cob">I${i}:</b> <span class="it" style="font-size:inherit;line-height:1.4">${itemsHtml(R,st,[i])}</span></div>`).join('')}</div>`)}},
+{ /* 8 CLR table row by row */
+  steps:()=>R.clr.rows,
+  html:s=>{
+    const reasons=rowReasons(R,s),last=s===R.clr.rows-1;
+    return frame('Step 4 · table',`CLR(1) ACTION / GOTO table`,`<div class="body"><div class="col" style="flex:none;max-width:62%"><div class="tw ${R.clr.rows>12?'compact':''}">${tableHtml(R,R.clr,{rows:s+1,newRow:s})}</div></div>
+      <div class="col" style="flex:1"><div class="card"><h3>Row ${s}: from the items of I${s}</h3>${reasons.map(t=>`<div class="mono" style="font-size:14.5px;margin:3px 0">${t}</div>`).join('')}</div>
+      ${last?`<div class="card rise"><h3>Decision</h3><div style="font-size:19px;font-weight:600">${decClr()}</div>${confList(R.clr)}</div>`:`<div class="mute">Shift: dot before a terminal. Reduce: dot at the end, on the lookahead. Accept: [${esc(R.sym[R.prods[0].l].n)}→${esc(R.sym[R.prods[0].r[0]].n)}·, $]. Two different actions in one cell = conflict.</div>`}</div></div>`)}},
+{ /* 9 merge */
+  steps:()=>3,
+  html:s=>{
+    const merged=R.groups.filter(g=>g.length>1);
+    let cards,cap;
+    if(s<2){
+      cards=R.states.map((st,i)=>{const g=R.gOf[i],m=R.groups[g].length>1&&s===1;
+        return `<div class="sc" style="view-transition-name:st-${i};${m?`background:var(--g${g%6});border-color:transparent`:''}"><b>I${i}</b>${m?`<span class="tag">same core as ${R.groups[g].filter(x=>x!==i).map(x=>'I'+x).join(', ')}</span>`:''}${cores(R,st,[i]).map(c=>esc(coreTxt(R,c.p,c.d,c.la))).join('<br>')}</div>`}).join('');
+      cap=s===0?`${R.states.length} CLR(1) states. Which ones have the same core (same items if we ignore lookaheads)?`
+        :merged.length?`Same core: ${merged.map(g=>g.map(x=>'I'+x).join(' + ')).join(', ')}`:'No two states have the same core, so nothing merges.';
+    }else{
+      cards=R.groups.map((g,gi)=>`<div class="sc" style="view-transition-name:st-${g[0]};${g.length>1?`background:var(--g${gi%6});border-color:transparent`:''}"><b>I${esc(R.lalr.names[gi])}</b>${g.slice(1).map(x=>`<span class="ghost" style="view-transition-name:st-${x}"></span>`).join('')}${cores(R,R.states[g[0]],g).map(c=>esc(coreTxt(R,c.p,c.d,c.la))).join('<br>')}</div>`).join('');
+      cap=merged.length?`Merged: ${merged.map(g=>`${g.map(x=>'I'+x).join('+')} = I${R.lalr.names[R.gOf[g[0]]]}`).join(', ')} → <b class="acc">${R.groups.length} states</b> (lookaheads joined)`:`LALR(1) has the same ${R.groups.length} states.`;
+    }
+    return frame('Step 5 · LALR(1)',s<2?'Find states with the same core':merged.length?'Merge them into LALR(1) states':'Nothing to merge: LALR(1) = CLR(1)',`<div style="font-size:19px">${cap}</div><div class="cards ${R.states.length<=12?'roomy':''}" style="flex:1">${cards}</div>`)}},
+{ /* 10 LALR table */
+  steps:()=>1,
+  html:()=>frame('Step 5 · table','LALR(1) ACTION / GOTO table',`<div class="body"><div class="col" style="flex:none;max-width:62%"><div class="tw ${R.lalr.rows>12?'compact':''}">${tableHtml(R,R.lalr)}</div></div>
+    <div class="col" style="flex:1"><div class="card"><h3>Decision</h3><div style="font-size:19px;font-weight:600">${decLalr()}</div>${confList(R.lalr)}</div>
+    <div class="mute">${R.groups.some(g=>g.length>1)?`Shaded rows are merged states. A shift goes to the merged state, e.g. s${esc(R.lalr.names[R.groups.findIndex(g=>g.length>1)])}.`:'No states were merged, so this table is the same as the CLR(1) table.'}</div></div></div>`)},
+{ /* 11 comparison */
+  steps:()=>1,
+  html:()=>{const c=R.states.length,l=R.groups.length;return frame('Result',`CLR(1) ${c} states vs LALR(1) ${l} states`,`<div class="body" style="flex-direction:column;justify-content:center;gap:22px">
+    <div><div class="mute" style="font-weight:600;margin-bottom:6px">CLR(1)</div><div class="bar" style="width:100%;background:var(--cob)">${c} states</div></div>
+    <div><div class="mute" style="font-weight:600;margin-bottom:6px">LALR(1)</div><div class="bar" style="width:${Math.max(12,100*l/c)}%;background:var(--acc)">${l} states</div></div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+      <div class="card"><div class="big">${c-l}</div><div>states saved by merging</div></div>
+      <div class="card"><h3>CLR(1)</h3><div style="font-size:18px;font-weight:600">${decClr()}</div></div>
+      <div class="card"><h3>LALR(1)</h3><div style="font-size:18px;font-weight:600">${decLalr()}</div></div></div>
+    <div class="mute">LALR(1) has the same number of states as LR(0)/SLR(1), so tools like yacc and bison use it.</div></div>`)}},
+{ /* 12 parse animation */
+  steps:()=>Math.max(1,P.steps.length),
+  html:s=>{
+    if(P.error||!P.steps.length)return frame('Step 6 · parse','Parsing the input',`<div class="card bad" style="font-size:20px">${esc(P.error||'Type an input string.')}</div>`);
+    const S=P.steps[s],T=PT;
+    const tape=P.inp.map((x,i)=>i>=S.ip?`<span style="view-transition-name:tk${i}">${esc(R.sym[x].n)}</span>`:'').join('');
+    const stack=S.stack.map((o,i)=>(i?`<span style="view-transition-name:${o.id}">${esc(R.sym[o.x].n)}${o.kids&&o.born===s-1?o.kids.map(k=>`<span class="ghost" style="view-transition-name:${k}"></span>`).join(''):''}</span>`:'')+`<span class="stn" style="view-transition-name:sp${i}">${esc(T.names[o.s])}</span>`).join('');
+    return frame('Step 6 · parse',`Parsing ${P.inp.length>1?`“${esc(P.inp.slice(0,-1).map(x=>R.sym[x].n).join(' '))}”`:'the empty string'} · step ${s+1} of ${P.steps.length}`,`<div class="body">
+      <div class="col" style="flex:1"><div class="mute" style="font-weight:600">Input</div><div class="tape">${tape}</div>
+      <div class="mute" style="font-weight:600">Stack (bottom → top)</div><div class="stack">${stack}</div>
+      <div class="act ${S.kind==='acc'?'cob':S.kind==='err'?'bad':'acc'}" style="margin-top:10px">${esc(S.text)}</div><div style="font-size:18px">${esc(S.note)}</div></div>
+      <div class="col" style="flex:none;max-width:48%"><div class="mute" style="font-weight:600">${T===R.lalr?'LALR(1)':'CLR(1)'} table</div><div class="${T.rows>10?'compact':''}" style="overflow:auto">${tableHtml(R,T,{hl:S.cell,hg:S.go})}</div></div></div>`)}},
+{ /* 13 trace */
+  steps:()=>1,
+  html:()=>frame('Step 6 · output',P.error||!P.steps.length?'Stack trace':`Stack trace · ${P.inp.length>1?`“${esc(P.inp.slice(0,-1).map(x=>R.sym[x].n).join(' '))}”`:'empty string'} ${P.steps[P.steps.length-1].kind==='acc'?'accepted':P.steps[P.steps.length-1].limit?'stopped':'rejected'}`,P.error||!P.steps.length?`<div class="card bad">${esc(P.error||'No input string.')}</div>`:`<div class="${P.steps.length>14?'compact':''}" style="overflow:auto;flex:none;max-height:540px"><table style="font-size:${P.steps.length>14?13:18}px"><thead><tr><th style="text-align:left">Stack</th><th style="text-align:right">Input</th><th style="text-align:left">Action</th></tr></thead><tbody>${P.steps.map((s,i)=>`<tr class="${i===P.steps.length-1?'newr':''}"><td style="text-align:left">${esc(s.stack.map((o,j)=>(j?R.sym[o.x].n+' ':'')+PT.names[o.s]).join(' '))}</td><td style="text-align:right">${esc(P.inp.slice(s.ip).map(x=>R.sym[x].n).join(' '))}</td><td style="text-align:left;font-weight:600">${esc(s.text)}</td></tr>`).join('')}</tbody></table></div><div style="font-size:20px;font-weight:600">Result: ${P.steps[P.steps.length-1].kind==='acc'?'the string is <span class="cob">ACCEPTED</span>':P.steps[P.steps.length-1].limit?'<span class="bad">parsing stopped (step limit)</span>':'the string is <span class="bad">REJECTED</span>'}</div>`)},
+{ /* 14 code structure */
+  steps:()=>1,
+  html:()=>frame('Implementation','clr_lalr.c in six parts',`<div class="body" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">${[
+    ['1 · Grammar','readGrammar, addAlt, addToken, add','Symbols get numbers; production p is left[p] → right[p][0..len[p]-1]. Adds S\' → S and $. # = epsilon.'],
+    ['2 · FIRST','computeFirst, firstOf','first[X][t] and nullable[X], repeated until nothing changes.'],
+    ['3 · Item sets','closure, buildStates','Item {p, dot, la}; states I[0], I[1] …; GOTO moves the dot; same() finds old states.'],
+    ['4 · Table','buildTable, setCell','shift / reduce / accept / goto; a cell with two actions is a conflict.'],
+    ['5 · LALR','merge, same(…, core)','States with the same core merge; buildTable again with grp[].'],
+    ['6 · Parser','parse','st[] = state stack, sy[] = symbol stack; shift pushes, reduce pops len[p] then GOTO.']]
+    .map(x=>`<div class="card"><h3>${x[0]}</h3><div class="mono cob" style="font-size:14px;margin-bottom:6px">${x[1]}</div><div>${x[2]}</div></div>`).join('')}</div>`)},
+{ /* 15 key code */
+  steps:()=>1,
+  html:()=>frame('Implementation','The two key loops',`<div class="body"><div class="col" style="flex:1"><h3>closure()</h3><pre>${esc(`void closure(State *s) {
+  int f[MAX];
+  for (int i = 0; i < s->n; i++) {   /* n grows */
+    Item a = s->it[i];
+    if (a.dot == len[a.p] || term[right[a.p][a.dot]])
+      continue;           /* dot not before B */
+    int B = right[a.p][a.dot];
+    firstOf(&right[a.p][a.dot + 1],
+            len[a.p] - a.dot - 1, a.la, f);
+    for (int p = 0; p < nprod; p++)
+      if (left[p] == B)
+        for (int t = 0; t < nsym; t++)
+          if (f[t]) addItem(s, p, 0, t);
+  }
+}`)}</pre></div><div class="col" style="flex:1"><h3>parse() main step</h3><pre>${esc(`int s = st[top], a = in[ip], v = T->val[s][a];
+char type = T->type[s][a];
+if (type == 's') {          /* SHIFT */
+  top++; sy[top] = a; st[top] = v; ip++;
+} else if (type == 'r') {   /* REDUCE by rule v */
+  top -= len[v];
+  top++; sy[top] = left[v];
+  st[top] = T->val[st[top - 1]][left[v]];
+} else if (type == 'a') {   /* ACCEPT */
+  printf("ACCEPTED");
+} else printf("ERROR");`)}</pre></div></div>`)},
+{ /* 16 end */
+  steps:()=>1,
+  html:()=>`<section class="slide cover" style="justify-content:center;align-items:flex-start;padding:70px 90px"><div class="kick">Group 6</div><h1 class="ttl">Thank you · Questions?</h1>
+    <p style="font-size:21px;color:#dfe6ff;max-width:800px;margin-top:18px">CLR(1): ${R.states.length} states · LALR(1): ${R.groups.length} states · ${R.lalr.conf.length?'LALR conflicts found':'no LALR conflicts'} for the current grammar.</p></section>`}
+];
+
+function rowReasons(R,i){
+  const out=new Set(),st=R.states[i];
+  for(const c of cores(R,st,[i])){
+    const P=R.prods[c.p],t=esc(coreTxt(R,c.p,c.d,c.la)),las=[...c.la].sort((a,b)=>a-b).map(x=>esc(R.sym[R.terms[x]].n)).join(', ');
+    if(c.d<P.r.length){const X=P.r[c.d];if(R.sym[X].t)out.add(`${t} → <b>shift</b> on ${esc(R.sym[X].n)}: s${R.gt[i][X]}`)}
+    else if(c.p===0)out.add(`${t} → <b>accept</b> on $`);
+    else out.add(`${t} → <b>reduce r${c.p}</b> on ${las}`);
+  }
+  for(const A of R.nts)if(R.gt[i][A]!==undefined)out.add(`GOTO on ${esc(R.sym[A].n)} → ${R.gt[i][A]}`);
+  if(!out.size)out.add('No actions.');
+  return [...out].slice(0,8);
+}
+
+function liveHtml(){
+  if(!R)return '';
+  const c=R.states.length,l=R.groups.length,last=P.steps[P.steps.length-1];
+  const res=P.error?`<span class="bad">${esc(P.error)}</span>`:last&&last.kind==='acc'?'<span class="cob">ACCEPTED</span>':last&&last.limit?'<span class="bad">STOPPED (step limit)</span>':'<span class="bad">REJECTED</span>';
+  return `<div class="card"><div class="num">${R.prods.length}</div><div>productions (with S')</div></div>
+  <div class="card"><div class="num">${c}</div><div>CLR(1) states</div></div>
+  <div class="card"><div class="num acc">${l}</div><div>LALR(1) states</div></div>
+  <div class="card"><div class="num ${R.lalr.conf.length?'bad':''}">${R.clr.conf.length}/${R.lalr.conf.length}</div><div>conflicts CLR/LALR</div></div>
+  <div class="card" style="grid-column:span 2"><h3>Augmented grammar</h3><div class="mono" style="font-size:14px">${R.prods.map((_,i)=>`${i}) ${esc(prodStr(R,i))}`).join('<br>')}</div>
+    <h3 style="margin-top:10px">Decisions</h3><div style="font-size:14px">${decClr()}<br>${decLalr()}</div></div>
+  <div class="card" style="grid-column:span 2"><h3>Parse: ${res}</h3><div class="mono" style="font-size:12.5px;line-height:1.55">${P.steps.slice(0,11).map(s=>`${esc(s.stack.map((o,j)=>(j?R.sym[o.x].n+' ':'')+PT.names[o.s]).join(' '))} <span class="mute">|</span> ${esc(P.inp.slice(s.ip).map(x=>R.sym[x].n).join(' '))} <span class="mute">|</span> <b>${esc(s.text)}</b>`).join('<br>')}${P.steps.length>11?'<br>…':''}</div></div>`;
+}
+
+/* ================= rendering and navigation ================= */
+const stage=$('#stage'),ed=$('#ed');
+function render(){
+  $('#dSlot').appendChild(ed);                 /* keep the editor alive */
+  stage.innerHTML=SLIDES[cur].html(sub);
+  const slot=$('#edSlot');if(slot)slot.appendChild(ed);
+  const nr=stage.querySelector('tr.newr'),box=nr&&nr.closest('.tw');   /* keep the newest table row visible */
+  if(box)box.scrollTop=Math.max(0,nr.offsetTop-box.clientHeight+nr.offsetHeight+30);
+  for(const m of stage.querySelectorAll('.mem'))m.addEventListener('input',e=>{names[+e.target.dataset.i]=e.target.value;save()});
+  const tot=SLIDES.length,k=SLIDES[cur].steps();
+  $('#cnt').textContent=`Slide ${cur+1} / ${tot}`+(k>1?` · step ${sub+1} / ${k}`:'');
+  $('#prog').style.width=((cur+(k>1?sub/k:0))/(tot-1)*100)+'%';
+  $('#bPrev').disabled=cur===0&&sub===0;
+  $('#bNext').disabled=cur===tot-1;
+  $('#bAll').disabled=k<=1||sub===k-1;
+  $('#bEdit').disabled=cur===3;
+  try{history.replaceState(null,'','#slide-'+(cur+1))}catch(e){}
+}
+function go(n,s,anim=true){
+  cur=Math.max(0,Math.min(SLIDES.length-1,n));
+  sub=Math.max(0,Math.min(SLIDES[cur].steps()-1,s));
+  if(cur===3)$('#drawer').classList.remove('open');
+  if(anim&&!busy&&document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    busy=true;                                 /* morph animation between the two views */
+    const t=document.startViewTransition(render);
+    t.finished.catch(()=>{}).then(()=>{busy=false});
+    t.ready.catch(()=>{});t.updateCallbackDone.catch(()=>{});
+  }else render();                              /* pressed again while animating: jump straight there */
+}
+let busy=false;
+const next=()=>{if(sub<SLIDES[cur].steps()-1)go(cur,sub+1);else if(cur<SLIDES.length-1)go(cur+1,0)};
+const prev=()=>{if(sub>0)go(cur,sub-1);else if(cur>0)go(cur-1,SLIDES[cur-1].steps()-1)};
+
+function compute(){
+  try{R=analyze($('#g').value);$('#err').textContent=''}
+  catch(e){$('#err').textContent=e.message;if(!R)return false}
+  if(R.lalr.conf.length===0)PT=R.lalr;          /* only parse with a conflict-free table */
+  else if(R.clr.conf.length===0)PT=R.clr;
+  else PT=null;
+  P=PT?parse(R,PT,$('#w').value.trim().split(/\s+/).filter(Boolean)):{error:'Parsing unavailable: the grammar has conflicts in both CLR(1) and LALR(1).',steps:[],inp:[]};
+  if(P.error)$('#err').textContent=P.error;
+  return true;
+}
+function save(){try{localStorage.setItem('lr1deck',JSON.stringify({g:$('#g').value,w:$('#w').value,names}))}catch(e){}}
+let tmr=null;
+function onType(){
+  clearTimeout(tmr);
+  tmr=setTimeout(()=>{
+    save();if(!compute())return;
+    if(cur===3){$('#live').innerHTML=liveHtml();return}  /* live slide: keep focus in the editor */
+    sub=Math.min(sub,SLIDES[cur].steps()-1);render();
+  },120);
+}
+$('#g').addEventListener('input',onType);$('#w').addEventListener('input',onType);
+$('#presets').innerHTML=PRESETS.map((p,i)=>`<button type="button" data-p="${i}">${esc(p[0])}</button>`).join('');
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=PRESETS[b.dataset.p];$('#g').value=p[1];$('#w').value=p[2];onType()});
+
+$('#bNext').onclick=next;$('#bPrev').onclick=prev;
+$('#bAll').onclick=()=>go(cur,SLIDES[cur].steps()-1);
+const toggleEd=()=>{if(cur!==3)$('#drawer').classList.toggle('open')};
+$('#bEdit').onclick=toggleEd;$('#dClose').onclick=()=>$('#drawer').classList.remove('open');
+const full=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};
+$('#bFull').onclick=full;
+document.addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('input,textarea'))return;
+  if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();next()}
+  else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='Home')go(0,0);
+  else if(e.key==='End')go(SLIDES.length-1,0);
+  else if(e.key==='e'||e.key==='E')toggleEd();
+  else if(e.key==='f'||e.key==='F')full();
+  else if(e.key==='Escape')$('#drawer').classList.remove('open');
+});
+const fit=()=>{const vp=$('#vp'),s=Math.min(vp.clientWidth/1280,vp.clientHeight/720);stage.style.transform=`translate(-50%,-50%) scale(${s})`};
+const fitObs=new ResizeObserver(fit);fitObs.observe($('#vp'));
+
+let saved=null;try{saved=JSON.parse(localStorage.getItem('lr1deck'))}catch(e){}
+$('#g').value=saved&&saved.g?saved.g:PRESETS[0][1];
+$('#w').value=saved&&saved.w!==undefined?saved.w:PRESETS[0][2];
+if(saved&&Array.isArray(saved.names))names=saved.names.slice(0,4).concat(['','','','']).slice(0,4);
+if(!compute()){$('#g').value=PRESETS[0][1];$('#w').value=PRESETS[0][2];compute()}
+const h=/^#slide-(\d+)$/.exec(location.hash);
+go(h?(+h[1]-1):0,0,false);
+fit();
+}
+</script>
+</body>
+</html>

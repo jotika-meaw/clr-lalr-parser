@@ -1,0 +1,7 @@
+S -> AaAb | BbBa
+S -> BbBa
+A -> #
+B -> #
+
+ab
+

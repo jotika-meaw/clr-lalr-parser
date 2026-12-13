@@ -1,0 +1,13 @@
+S -> S X | X
+X -> Y
+Y -> Z
+Z -> P
+P -> Q
+Q -> R
+R -> T
+T -> U
+U -> V
+V -> a
+
+a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a
+

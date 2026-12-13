@@ -1,0 +1,9 @@
+# compiled files (rebuild with build.bat)
+*.exe
+*.obj
+*.pdb
+*.ilk
+# Vercel local settings
+.vercel
+
+.vercel

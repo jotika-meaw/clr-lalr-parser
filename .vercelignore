@@ -1,0 +1,6 @@
+*.exe
+*.obj
+*.pdb
+*.ilk
+backup_full_version
+.vscode

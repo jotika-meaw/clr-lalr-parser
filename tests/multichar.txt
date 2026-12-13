@@ -1,0 +1,6 @@
+E -> E + T | T
+T -> num | id
+
+id+num+id
+id + num
+

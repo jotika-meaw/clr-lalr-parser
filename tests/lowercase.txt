@@ -1,0 +1,7 @@
+expr -> expr + term | term
+term -> term * factor
+     | factor
+factor -> ( expr ) | id
+
+id + id * id
+

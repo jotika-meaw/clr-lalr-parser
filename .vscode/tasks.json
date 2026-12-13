@@ -1,0 +1,138 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build (MSVC)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "${workspaceFolder}\\build.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": [
+        "$msCompile"
+      ],
+      "presentation": {
+        "reveal": "always",
+        "clear": true
+      }
+    },
+    {
+      "label": "Build and run (type grammar yourself)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "${workspaceFolder}\\clr_lalr.exe"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "dependsOn": "Build (MSVC)",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "Run demo test (tests\\demo.txt)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        ".\\clr_lalr.exe < tests\\demo.txt"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "dependsOn": "Build (MSVC)",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "Run a test file...",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        ".\\clr_lalr.exe < tests\\${input:testFile}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "dependsOn": "Build (MSVC)",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "Run all tests",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": [
+        "/c",
+        "${workspaceFolder}\\run_tests.bat"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "dependsOn": "Build (MSVC)",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "testFile",
+      "type": "pickString",
+      "description": "Which test grammar?",
+      "options": [
+        "ambiguous.txt",
+        "both_conflict.txt",
+        "demo.txt",
+        "duplicate.txt",
+        "eps.txt",
+        "eps_empty.txt",
+        "expr.txt",
+        "hash_eps.txt",
+        "invalid_input.txt",
+        "long_line.txt",
+        "lowercase.txt",
+        "merge3_conflict.txt",
+        "multichar.txt",
+        "nested_parens.txt",
+        "no_spaces.txt",
+        "not_lalr.txt",
+        "nullable.txt",
+        "slr_fail.txt",
+        "step_limit.txt",
+        "three_conflict.txt",
+        "too_many_lines.txt",
+        "undefined_nt.txt",
+        "user_eps.txt"
+      ],
+      "default": "demo.txt"
+    }
+  ]
+}

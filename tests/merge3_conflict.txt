@@ -1,0 +1,4 @@
+S -> a A d | b B d | a B e | b A e | c B d | c A f
+A -> x
+B -> x
+
