@@ -1,0 +1,3 @@
+# keep line endings consistent
+* text=auto
+*.bat text eol=crlf
